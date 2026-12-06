@@ -1,0 +1,1 @@
+rootProject.name = "MMA-Fighter-Tracker-App"
