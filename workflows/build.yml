@@ -1,0 +1,46 @@
+name: MMA Fighter Tracker CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Run JUnit tests
+        run: bash gradlew test
+
+      - name: Generate code coverage
+        run: bash gradlew jacocoTestReport
+
+      - name: Generate documentation
+        run: bash gradlew dokkaGeneratePublicationHtml
+
+      - name: Check Kotlin formatting
+        run: bash gradlew ktlintCheck
+
+      - name: Build application
+        run: bash gradlew fatJar
+
+      - name: Upload reports
+        uses: actions/upload-artifact@v6
+        with:
+          name: MMA-Fighter-Tracker
+          path: |
+            build/reports/
+            build/dokka/
+            build/libs/
