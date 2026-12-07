@@ -5,6 +5,7 @@ import model.Fight
 import service.FighterService
 import service.TournamentService
 import service.FightService
+import service.ReportService
 
 import utils.readNextInt
 import utils.readNextLine
@@ -14,9 +15,16 @@ import utils.readNextNonNegativeInt
 
 private val fighterService = FighterService()
 private val tournamentService = TournamentService()
+
 private val fightService = FightService(
     fighterService,
     tournamentService
+)
+
+private val reportService = ReportService(
+    fighterService,
+    tournamentService,
+    fightService
 )
 
 fun main() {
@@ -49,6 +57,17 @@ fun mainMenu(): Int {
         > 13) View fights by fighter
         > 14) View fights by tournament
         >
+        > SEARCHING AND REPORTS
+        > 15) Search fighters
+        > 16) Search tournaments
+        > 17) Filter fighters by weight class
+        > 18) View upcoming fights
+        > 19) View completed fights
+        > 20) Fighter statistics
+        > 21) Fighter rankings
+        > 22) Undefeated fighters
+        > 23) Application summary
+        >
         > 0) Exit application
         >
         """.trimMargin(">")
@@ -79,6 +98,15 @@ fun runMenu() {
             12 -> deleteFight()
             13 -> viewFightsByFighter()
             14 -> viewFightsByTournament()
+            15 -> searchFighters()
+            16 -> searchTournaments()
+            17 -> filterFighters()
+            18 -> viewUpcomingFights()
+            19 -> viewCompletedFights()
+            20 -> viewFighterStatistics()
+            21 -> viewFighterRankings()
+            22 -> viewUndefeatedFighters()
+            23 -> viewApplicationSummary()
             0 -> println("Exiting application.")
             else -> println("Invalid option.")
         }
@@ -90,11 +118,11 @@ fun runMenu() {
 
 // Fighter Management
 
-// Reads fighter information
 fun readFighter(
     id: Int = 0,
     existingRecord: Fighter? = null
 ): Fighter {
+
     val name = readNextRequiredLine("Fighter name: ")
     val nickname = readNextLine("Nickname: ")
     val age = readNextPositiveInt("Age: ")
@@ -143,25 +171,28 @@ fun addFighter() {
     }
 }
 
-// Lists all fighters
-fun listFighters() {
-    if (fighterService.numberOfFighters() == 0) {
+// Displays a list of fighters
+fun displayFighters(fighters: List<Fighter>) {
+    if (fighters.isEmpty()) {
         println("No fighters available.")
-    } else {
-        println("\nREGISTERED FIGHTERS")
-
-        fighterService.getFighters().forEach {
-            println(it)
-            println()
-        }
-
-        println(
-            "Total fighters: ${fighterService.numberOfFighters()}"
-        )
+        return
     }
+
+    fighters.forEach {
+        println(it)
+        println()
+    }
+
+    println("Total fighters: ${fighters.size}")
 }
 
-// Updates an existing fighter
+// Lists registered fighters
+fun listFighters() {
+    println("\nREGISTERED FIGHTERS")
+    displayFighters(fighterService.getFighters())
+}
+
+// Updates a fighter
 fun updateFighter() {
     println("\nUPDATE FIGHTER")
 
@@ -172,6 +203,7 @@ fun updateFighter() {
     }
 
     val id = readNextInt("Enter fighter ID: ")
+
     val existing = fighterService.findFighter(id)
 
     if (existing == null) {
@@ -210,7 +242,6 @@ fun deleteFighter() {
 
     val id = readNextInt("Enter fighter ID: ")
 
-    // Prevents deletion of fighters with associated fights
     if (fightService.getFightsByFighter(id).isNotEmpty()) {
         println("Delete the associated fights first.")
         return
@@ -225,8 +256,8 @@ fun deleteFighter() {
 
 // Tournament Management
 
-// Reads tournament information
 fun readTournament(id: Int = 0): Tournament {
+
     val name = readNextRequiredLine("Tournament name: ")
     val promotion = readNextRequiredLine("Promotion: ")
     val location = readNextRequiredLine("Location: ")
@@ -254,22 +285,29 @@ fun addTournament() {
     }
 }
 
-// Lists all tournaments
-fun listTournaments() {
-    if (tournamentService.numberOfTournaments() == 0) {
+// Displays tournaments
+fun displayTournaments(tournaments: List<Tournament>) {
+
+    if (tournaments.isEmpty()) {
         println("No tournaments available.")
-    } else {
-        println("\nREGISTERED TOURNAMENTS")
-
-        tournamentService.getTournaments().forEach {
-            println(it)
-            println()
-        }
-
-        println(
-            "Total tournaments: ${tournamentService.numberOfTournaments()}"
-        )
+        return
     }
+
+    tournaments.forEach {
+        println(it)
+        println()
+    }
+
+    println("Total tournaments: ${tournaments.size}")
+}
+
+// Lists registered tournaments
+fun listTournaments() {
+    println("\nREGISTERED TOURNAMENTS")
+
+    displayTournaments(
+        tournamentService.getTournaments()
+    )
 }
 
 // Updates a tournament
@@ -310,7 +348,6 @@ fun deleteTournament() {
 
     val id = readNextInt("Enter tournament ID: ")
 
-    // Prevents deletion of tournaments with associated fights
     if (fightService.getFightsByTournament(id).isNotEmpty()) {
         println("Delete the associated fights first.")
         return
@@ -325,13 +362,12 @@ fun deleteTournament() {
 
 // Fight Management
 
-// Reads fight information
 fun readFight(id: Int = 0): Fight? {
 
     if (fighterService.numberOfFighters() == 0 ||
         tournamentService.numberOfTournaments() == 0
     ) {
-        println("You must register a fighter and tournament first.")
+        println("Register a fighter and tournament first.")
         return null
     }
 
@@ -403,7 +439,7 @@ fun addFight() {
     }
 }
 
-// Displays fight information
+// Displays a list of fights
 fun displayFights(fights: List<Fight>) {
 
     if (fights.isEmpty()) {
@@ -433,14 +469,14 @@ fun displayFights(fights: List<Fight>) {
     println("Total fights: ${fights.size}")
 }
 
-// Lists all fights
+// Lists registered fights
 fun listFights() {
     println("\nREGISTERED FIGHTS")
 
     displayFights(fightService.getFights())
 }
 
-// Updates an existing fight
+// Updates a fight
 fun updateFight() {
     println("\nUPDATE FIGHT")
 
@@ -528,5 +564,156 @@ fun viewFightsByTournament() {
 
     displayFights(
         fightService.getFightsByTournament(id)
+    )
+}
+
+// Searching, Filtering and Reports
+
+// Searches fighters by name or nickname
+fun searchFighters() {
+    println("\nSEARCH FIGHTERS")
+
+    val query = readNextRequiredLine(
+        "Enter fighter name or nickname: "
+    )
+
+    displayFighters(
+        reportService.searchFighters(query)
+    )
+}
+
+// Searches tournaments
+fun searchTournaments() {
+    println("\nSEARCH TOURNAMENTS")
+
+    val query = readNextRequiredLine(
+        "Enter tournament, promotion or location: "
+    )
+
+    displayTournaments(
+        reportService.searchTournaments(query)
+    )
+}
+
+// Filters fighters by weight division
+fun filterFighters() {
+    println("\nFILTER BY WEIGHT CLASS")
+
+    val weightClass = readNextRequiredLine(
+        "Enter weight class: "
+    )
+
+    displayFighters(
+        reportService.filterByWeightClass(weightClass)
+    )
+}
+
+// Displays upcoming fights
+fun viewUpcomingFights() {
+    println("\nUPCOMING FIGHTS")
+
+    displayFights(
+        reportService.upcomingFights()
+    )
+}
+
+// Displays completed fights
+fun viewCompletedFights() {
+    println("\nCOMPLETED FIGHTS")
+
+    displayFights(
+        reportService.completedFights()
+    )
+}
+
+// Displays individual fighter statistics
+fun viewFighterStatistics() {
+    println("\nFIGHTER STATISTICS")
+
+    if (fighterService.numberOfFighters() == 0) {
+        println("No fighters available.")
+        return
+    }
+
+    listFighters()
+
+    val id = readNextInt("Enter fighter ID: ")
+
+    val fighter = fighterService.findFighter(id)
+
+    if (fighter == null) {
+        println("Fighter not found.")
+        return
+    }
+
+    val total = reportService.totalFights(fighter)
+
+    val percentage = reportService.winPercentage(fighter)
+
+    println("\nFighter: ${fighter.name}")
+    println("Nickname: ${fighter.nickname}")
+    println("Weight class: ${fighter.weightClass}")
+    println("Total career fights: $total")
+    println("Wins: ${fighter.wins}")
+    println("Losses: ${fighter.losses}")
+    println("Draws: ${fighter.draws}")
+    println("Win percentage: %.2f%%".format(percentage))
+}
+
+// Ranks fighters by wins
+fun viewFighterRankings() {
+    println("\nFIGHTER RANKINGS")
+
+    val fighters = reportService.rankFightersByWins()
+
+    if (fighters.isEmpty()) {
+        println("No fighters available.")
+        return
+    }
+
+    fighters.forEachIndexed { index, fighter ->
+
+        println(
+            "${index + 1}. ${fighter.name} | " +
+                    "Record: ${fighter.wins}-${fighter.losses}-${fighter.draws}"
+        )
+    }
+}
+
+// Displays undefeated fighters
+fun viewUndefeatedFighters() {
+    println("\nUNDEFEATED FIGHTERS")
+
+    displayFighters(
+        reportService.undefeatedFighters()
+    )
+}
+
+// Displays overall application statistics
+fun viewApplicationSummary() {
+    println("\nAPPLICATION SUMMARY")
+
+    println(
+        "Registered fighters: ${fighterService.numberOfFighters()}"
+    )
+
+    println(
+        "Registered tournaments: ${tournamentService.numberOfTournaments()}"
+    )
+
+    println(
+        "Registered fights: ${fightService.numberOfFights()}"
+    )
+
+    println(
+        "Completed fights: ${reportService.numberOfCompletedFights()}"
+    )
+
+    println(
+        "Upcoming fights: ${reportService.numberOfUpcomingFights()}"
+    )
+
+    println(
+        "Undefeated fighters: ${reportService.undefeatedFighters().size}"
     )
 }
