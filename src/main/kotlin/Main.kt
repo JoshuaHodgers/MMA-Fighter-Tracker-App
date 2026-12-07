@@ -1,31 +1,38 @@
+import model.Fight
 import model.Fighter
 import model.Tournament
-import model.Fight
+import model.TrackerData
 
-import service.FighterService
-import service.TournamentService
+import persistence.PersistenceService
+
 import service.FightService
+import service.FighterService
 import service.ReportService
+import service.TournamentService
 
 import utils.readNextInt
 import utils.readNextLine
-import utils.readNextRequiredLine
-import utils.readNextPositiveInt
 import utils.readNextNonNegativeInt
+import utils.readNextPositiveInt
+import utils.readNextRequiredLine
 
-private val fighterService = FighterService()
-private val tournamentService = TournamentService()
+import java.io.File
 
-private val fightService = FightService(
+private var fighterService = FighterService()
+private var tournamentService = TournamentService()
+
+private var fightService = FightService(
     fighterService,
     tournamentService
 )
 
-private val reportService = ReportService(
+private var reportService = ReportService(
     fighterService,
     tournamentService,
     fightService
 )
+
+private val persistenceService = PersistenceService()
 
 fun main() {
     runMenu()
@@ -33,44 +40,47 @@ fun main() {
 
 // Main application menu
 fun mainMenu(): Int {
-    print(
+    println(
         """
-        > MMA FIGHTER TRACKER
-        >
-        > FIGHTER MANAGEMENT
-        > 1) Add a fighter
-        > 2) List all fighters
-        > 3) Update a fighter
-        > 4) Delete a fighter
-        >
-        > TOURNAMENT MANAGEMENT
-        > 5) Add a tournament
-        > 6) List all tournaments
-        > 7) Update a tournament
-        > 8) Delete a tournament
-        >
-        > FIGHT MANAGEMENT
-        > 9) Add a fight
-        > 10) List all fights
-        > 11) Update a fight
-        > 12) Delete a fight
-        > 13) View fights by fighter
-        > 14) View fights by tournament
-        >
-        > SEARCHING AND REPORTS
-        > 15) Search fighters
-        > 16) Search tournaments
-        > 17) Filter fighters by weight class
-        > 18) View upcoming fights
-        > 19) View completed fights
-        > 20) Fighter statistics
-        > 21) Fighter rankings
-        > 22) Undefeated fighters
-        > 23) Application summary
-        >
-        > 0) Exit application
-        >
-        """.trimMargin(">")
+        MMA FIGHTER TRACKER
+
+        FIGHTER MANAGEMENT
+        1) Add a fighter
+        2) List all fighters
+        3) Update a fighter
+        4) Delete a fighter
+
+        TOURNAMENT MANAGEMENT
+        5) Add a tournament
+        6) List all tournaments
+        7) Update a tournament
+        8) Delete a tournament
+
+        FIGHT MANAGEMENT
+        9) Add a fight
+        10) List all fights
+        11) Update a fight
+        12) Delete a fight
+        13) View fights by fighter
+        14) View fights by tournament
+
+        SEARCHING AND REPORTS
+        15) Search fighters
+        16) Search tournaments
+        17) Filter fighters by weight class
+        18) View upcoming fights
+        19) View completed fights
+        20) Fighter statistics
+        21) Fighter rankings
+        22) Undefeated fighters
+        23) Application summary
+
+        DATA STORAGE
+        24) Save application data
+        25) Load application data
+
+        0) Exit application
+        """.trimIndent()
     )
 
     return readNextInt("Enter option: ")
@@ -107,6 +117,8 @@ fun runMenu() {
             21 -> viewFighterRankings()
             22 -> viewUndefeatedFighters()
             23 -> viewApplicationSummary()
+            24 -> saveData()
+            25 -> loadData()
             0 -> println("Exiting application.")
             else -> println("Invalid option.")
         }
@@ -171,8 +183,9 @@ fun addFighter() {
     }
 }
 
-// Displays a list of fighters
+// Displays fighters
 fun displayFighters(fighters: List<Fighter>) {
+
     if (fighters.isEmpty()) {
         println("No fighters available.")
         return
@@ -203,7 +216,6 @@ fun updateFighter() {
     }
 
     val id = readNextInt("Enter fighter ID: ")
-
     val existing = fighterService.findFighter(id)
 
     if (existing == null) {
@@ -301,13 +313,10 @@ fun displayTournaments(tournaments: List<Tournament>) {
     println("Total tournaments: ${tournaments.size}")
 }
 
-// Lists registered tournaments
+// Lists tournaments
 fun listTournaments() {
     println("\nREGISTERED TOURNAMENTS")
-
-    displayTournaments(
-        tournamentService.getTournaments()
-    )
+    displayTournaments(tournamentService.getTournaments())
 }
 
 // Updates a tournament
@@ -439,7 +448,7 @@ fun addFight() {
     }
 }
 
-// Displays a list of fights
+// Displays fights
 fun displayFights(fights: List<Fight>) {
 
     if (fights.isEmpty()) {
@@ -469,10 +478,9 @@ fun displayFights(fights: List<Fight>) {
     println("Total fights: ${fights.size}")
 }
 
-// Lists registered fights
+// Lists all fights
 fun listFights() {
     println("\nREGISTERED FIGHTS")
-
     displayFights(fightService.getFights())
 }
 
@@ -521,16 +529,15 @@ fun deleteFight() {
     }
 }
 
-// Displays fights associated with a fighter
+// Displays fights by fighter
 fun viewFightsByFighter() {
     println("\nFIGHTS BY FIGHTER")
 
+    listFighters()
+
     if (fighterService.numberOfFighters() == 0) {
-        println("No fighters available.")
         return
     }
-
-    listFighters()
 
     val id = readNextInt("Enter fighter ID: ")
 
@@ -544,16 +551,15 @@ fun viewFightsByFighter() {
     )
 }
 
-// Displays fights associated with a tournament
+// Displays fights by tournament
 fun viewFightsByTournament() {
     println("\nFIGHTS BY TOURNAMENT")
 
+    listTournaments()
+
     if (tournamentService.numberOfTournaments() == 0) {
-        println("No tournaments available.")
         return
     }
-
-    listTournaments()
 
     val id = readNextInt("Enter tournament ID: ")
 
@@ -567,9 +573,8 @@ fun viewFightsByTournament() {
     )
 }
 
-// Searching, Filtering and Reports
+// Searching and Reports
 
-// Searches fighters by name or nickname
 fun searchFighters() {
     println("\nSEARCH FIGHTERS")
 
@@ -582,7 +587,6 @@ fun searchFighters() {
     )
 }
 
-// Searches tournaments
 fun searchTournaments() {
     println("\nSEARCH TOURNAMENTS")
 
@@ -595,7 +599,6 @@ fun searchTournaments() {
     )
 }
 
-// Filters fighters by weight division
 fun filterFighters() {
     println("\nFILTER BY WEIGHT CLASS")
 
@@ -608,7 +611,6 @@ fun filterFighters() {
     )
 }
 
-// Displays upcoming fights
 fun viewUpcomingFights() {
     println("\nUPCOMING FIGHTS")
 
@@ -617,7 +619,6 @@ fun viewUpcomingFights() {
     )
 }
 
-// Displays completed fights
 fun viewCompletedFights() {
     println("\nCOMPLETED FIGHTS")
 
@@ -626,19 +627,16 @@ fun viewCompletedFights() {
     )
 }
 
-// Displays individual fighter statistics
 fun viewFighterStatistics() {
     println("\nFIGHTER STATISTICS")
 
+    listFighters()
+
     if (fighterService.numberOfFighters() == 0) {
-        println("No fighters available.")
         return
     }
 
-    listFighters()
-
     val id = readNextInt("Enter fighter ID: ")
-
     val fighter = fighterService.findFighter(id)
 
     if (fighter == null) {
@@ -646,21 +644,21 @@ fun viewFighterStatistics() {
         return
     }
 
-    val total = reportService.totalFights(fighter)
-
-    val percentage = reportService.winPercentage(fighter)
-
     println("\nFighter: ${fighter.name}")
     println("Nickname: ${fighter.nickname}")
     println("Weight class: ${fighter.weightClass}")
-    println("Total career fights: $total")
+    println("Total career fights: ${reportService.totalFights(fighter)}")
     println("Wins: ${fighter.wins}")
     println("Losses: ${fighter.losses}")
     println("Draws: ${fighter.draws}")
-    println("Win percentage: %.2f%%".format(percentage))
+
+    println(
+        "Win percentage: %.2f%%".format(
+            reportService.winPercentage(fighter)
+        )
+    )
 }
 
-// Ranks fighters by wins
 fun viewFighterRankings() {
     println("\nFIGHTER RANKINGS")
 
@@ -672,7 +670,6 @@ fun viewFighterRankings() {
     }
 
     fighters.forEachIndexed { index, fighter ->
-
         println(
             "${index + 1}. ${fighter.name} | " +
                     "Record: ${fighter.wins}-${fighter.losses}-${fighter.draws}"
@@ -680,7 +677,6 @@ fun viewFighterRankings() {
     }
 }
 
-// Displays undefeated fighters
 fun viewUndefeatedFighters() {
     println("\nUNDEFEATED FIGHTERS")
 
@@ -689,7 +685,6 @@ fun viewUndefeatedFighters() {
     )
 }
 
-// Displays overall application statistics
 fun viewApplicationSummary() {
     println("\nAPPLICATION SUMMARY")
 
@@ -716,4 +711,87 @@ fun viewApplicationSummary() {
     println(
         "Undefeated fighters: ${reportService.undefeatedFighters().size}"
     )
+}
+
+// Data Storage
+
+// Selects the storage format
+fun selectStorageFile(): File? {
+
+    println("1) JSON")
+    println("2) XML")
+
+    return when (readNextInt("Select format: ")) {
+        1 -> File("tracker.json")
+        2 -> File("tracker.xml")
+        else -> {
+            println("Invalid format.")
+            null
+        }
+    }
+}
+
+// Saves application data
+fun saveData() {
+    println("\nSAVE DATA")
+
+    val file = selectStorageFile() ?: return
+
+    val data = TrackerData(
+        fighterService.getFighters(),
+        tournamentService.getTournaments(),
+        fightService.getFights()
+    )
+
+    try {
+        persistenceService.save(file, data)
+
+        println(
+            "Data successfully saved to ${file.name}."
+        )
+
+    } catch (e: Exception) {
+        println("Unable to save data: ${e.message}")
+    }
+}
+
+// Loads application data
+fun loadData() {
+    println("\nLOAD DATA")
+
+    val file = selectStorageFile() ?: return
+
+    try {
+        val data = persistenceService.load(file)
+
+        val loadedFighters = FighterService()
+        val loadedTournaments = TournamentService()
+
+        loadedFighters.restoreFighters(data.fighters)
+        loadedTournaments.restoreTournaments(data.tournaments)
+
+        val loadedFights = FightService(
+            loadedFighters,
+            loadedTournaments
+        )
+
+        loadedFights.restoreFights(data.fights)
+
+        fighterService = loadedFighters
+        tournamentService = loadedTournaments
+        fightService = loadedFights
+
+        reportService = ReportService(
+            fighterService,
+            tournamentService,
+            fightService
+        )
+
+        println(
+            "Data successfully loaded from ${file.name}."
+        )
+
+    } catch (e: Exception) {
+        println("Unable to load data: ${e.message}")
+    }
 }

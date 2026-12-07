@@ -27,17 +27,17 @@ class FightService(
         return fights.add(fight.copy(id = getId()))
     }
 
-    // Lists all registered fights
+    // Lists all fights
     fun getFights(): List<Fight> {
         return fights.map { it.copy() }
     }
 
-    // Finds a fight by its ID
+    // Finds a fight by ID
     fun findFight(id: Int): Fight? {
         return fights.find { it.id == id }?.copy()
     }
 
-    // Updates an existing fight
+    // Updates a fight
     fun updateFight(id: Int, updated: Fight): Boolean {
         val index = fights.indexOfFirst { it.id == id }
 
@@ -45,9 +45,7 @@ class FightService(
             return false
         }
 
-        val previous = fights[index]
-
-        if (!adjustRecords(previous, updated)) {
+        if (!adjustRecords(fights[index], updated)) {
             return false
         }
 
@@ -72,18 +70,61 @@ class FightService(
         return fights.size
     }
 
-    // Returns fights associated with a fighter
+    // Finds fights belonging to a fighter
     fun getFightsByFighter(fighterId: Int): List<Fight> {
         return getFights().filter {
             it.fighterId == fighterId
         }
     }
 
-    // Returns fights associated with a tournament
+    // Finds fights belonging to a tournament
     fun getFightsByTournament(tournamentId: Int): List<Fight> {
         return getFights().filter {
             it.tournamentId == tournamentId
         }
+    }
+
+    // Restores saved fights without changing records
+    fun restoreFights(saved: List<Fight>) {
+
+        require(saved.all {
+            isValidFight(it) &&
+                    it.id in 0 until Int.MAX_VALUE
+        })
+
+        require(
+            saved.map { it.id }.distinct().size == saved.size
+        )
+
+        for (fighter in fighterService.getFighters()) {
+
+            val linked = saved.filter {
+                it.fighterId == fighter.id
+            }
+
+            require(
+                fighter.wins >= linked.count {
+                    it.result == "Win"
+                }
+            )
+
+            require(
+                fighter.losses >= linked.count {
+                    it.result == "Loss"
+                }
+            )
+
+            require(
+                fighter.draws >= linked.count {
+                    it.result == "Draw"
+                }
+            )
+        }
+
+        fights.clear()
+        fights.addAll(saved.map { it.copy() })
+
+        lastId = (fights.maxOfOrNull { it.id } ?: -1) + 1
     }
 
     // Automatically updates fighter records
@@ -100,6 +141,7 @@ class FightService(
         val updatedFighters = ArrayList<Fighter>()
 
         for (id in fighterIds) {
+
             val fighter = fighterService.findFighter(id)
                 ?.copy() ?: return false
 
